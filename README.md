@@ -2,27 +2,27 @@
 
 > **AI that writes and proves correctness properties for chips.**
 
-Toroid reads a spec and a small RTL module, synthesizes formal properties with an
-LLM, runs an open-source model checker (Yosys + SymbiYosys), and iterates on
-counterexamples — automating the hardware-verification engineer's inner loop. The
-LLM proposes; the solver disposes, so **hallucination cannot pass verification**.
-Every reported result is a bounded proof to depth *k*, an unbounded proof, or a
-concrete counterexample waveform — never the model's unverified say-so.
+Toroid reads a spec and a small RTL module, has an LLM write formal properties for
+it, runs an open-source model checker (Yosys + SymbiYosys) and works through the
+counterexamples. That's the loop a hardware verification engineer does by hand. The
+LLM proposes, the solver disposes, so a **hallucinated property can't pass
+verification**. Every result is a bounded proof to depth *k*, an unbounded proof, or
+a concrete counterexample waveform. It's never just the model's word for it.
 
-The demo: point it at a FIFO with an injected off-by-one in its `full` flag. Toroid
-checks the flag/occupancy invariant `full ⟺ count==DEPTH`, **proves it on the correct
-FIFO and falsifies it on the buggy one** with a solver counterexample — a state where
-the flag disagrees with the true occupancy at the `DEPTH` boundary — and narrates the
-failing cycle deterministically.
+The demo: point it at a FIFO with an off-by-one injected into its `full` flag. Toroid
+checks the flag/occupancy invariant `full ⟺ count==DEPTH`, and **proves it on the
+correct FIFO and falsifies it on the buggy one**. The solver's counterexample is a
+state where the flag disagrees with the real occupancy at the `DEPTH` boundary, and
+Toroid walks through the failing cycle.
 
-**Status:** M1–M5 built — verifies real RTL end-to-end, catches an injected FIFO bug,
+**Status:** M1-M5 built. It verifies real RTL end to end, catches an injected FIFO bug
 and checks RTL-to-RTL equivalence, all on a real solver. The LLM synthesis path ran
 live against `claude-opus-4-8` and is replayed from a recorded fixture in CI. See
 [ROADMAP.md](ROADMAP.md) for the plan.
 
-**The whole thing in one screen** — the injected FIFO bug, caught by a real solver, with
+**The whole thing in one screen.** The injected FIFO bug, caught by a real solver, with
 the failing cycle narrated (`make demo`; regenerate with `make screenshot`, which paints
-the command's actual stdout — nothing here is typed by hand):
+the command's actual stdout, so nothing here is typed by hand):
 
 ![toroid verify on the buggy FIFO: F1 falsified with a counterexample, F2 proven](docs/img/demo.png)
 
@@ -30,11 +30,11 @@ the command's actual stdout — nothing here is typed by hand):
 
 ## See it work
 
-**1 — The AI writes the properties; the solver proves them** (recorded live,
-`claude-opus-4-8`). Claude reads the spec + the Yosys-extracted interface and
-synthesizes properties; they pass a Yosys compile gate, then the model checker
-discharges each one. This run produced **9 properties — 5 safety asserts + 4
-reachability covers** — which compiled on the first attempt; every assert proves:
+**1. The AI writes the properties and the solver proves them** (recorded live,
+`claude-opus-4-8`). Claude reads the spec + the Yosys-extracted interface and writes
+properties. They go through a Yosys compile gate, then the model checker discharges
+each one. This run produced **9 properties (5 safety asserts + 4 reachability
+covers)**. They compiled on the first attempt and every assert proves:
 
 ```
 # recorded synthesis: 9 properties (5 asserts + 4 covers), compiled in 1 attempt
@@ -48,17 +48,17 @@ reachability covers** — which compiled on the first attempt; every assert prov
 ```
 
 Recorded to [`tests/fixtures/counter.synth.json`](tests/fixtures/counter.synth.json)
-and replayed offline with **no API key** — `pytest -m integration -k recorded_synthesis`
+and replayed offline with **no API key**: `pytest -m integration -k recorded_synthesis`
 reproduces the table above (the 4 covers are anti-vacuity witnesses; yosys-sat reports
 `unknown` for cover mode, so only the 5 asserts carry a verdict). A fresh live run
 (needs `ANTHROPIC_API_KEY`, and is non-deterministic run to run):
 `toroid verify designs/counter.v --spec designs/counter.md --top counter`.
 
-**2 — It catches a real bug, with a solver counterexample.** The buggy FIFO computes its
-`full` flag one slot early — `assign full = (cnt == 3'd3)` instead of `== 4`. The
+**2. It catches a real bug, with a solver counterexample.** The buggy FIFO computes its
+`full` flag one slot early: `assign full = (cnt == 3'd3)` instead of `== 4`. The
 structural invariant `full ⟺ count==DEPTH(4)` **proves on the correct FIFO and is
-falsified on the buggy one**; the solver returns a state where `count == 4` yet
-`full == 0`, exactly the dropped boundary:
+falsified on the buggy one**. The solver returns a state where `count == 4` yet
+`full == 0`, which is exactly the dropped boundary:
 
 ```
 $ toroid verify designs/fifo_buggy.v --top fifo --no-llm --props designs/fifo.props.json
@@ -76,13 +76,13 @@ On the lightweight yosys-sat backend the counterexample lands at the unconstrain
 initial state, because that backend ignores `assume` cells (ADR-0004). The **`sby` +
 Bitwuzla backend lifts that limit and is live and green in CI** (`--backend sby`): it
 honors assumptions and discharges covers, so assume-dependent properties prove and a
-pass whose witness is unreachable is caught as `VACUOUS` — see
+pass whose witness is unreachable is caught as `VACUOUS`. See
 [`designs/counter_assume.props.json`](designs/counter_assume.props.json) and
 [`designs/counter_vacuous.props.json`](designs/counter_vacuous.props.json), which the
 `formal-sby` CI job runs on every push.
 
-**3 — It proves (or disproves) RTL-to-RTL equivalence.** A miter with shared symbolic
-inputs — the hardware sibling of *Congruent*:
+**3. It proves (or disproves) RTL-to-RTL equivalence.** A miter with shared symbolic
+inputs, the hardware sibling of *Congruent*:
 
 ```
 $ toroid equiv designs/max2.v designs/max2_alt.v     --top-a max2 --top-b max2_alt      → ✅ PROVEN
@@ -90,7 +90,7 @@ $ toroid equiv designs/max2.v designs/max2_min_bug.v --top-a max2 --top-b max2_m
     distinguishing input at step 0:  a=4  b=2  →  max2 y=4   impostor y=2
 ```
 
-Every verdict is tied to a real solver run — never the model's say-so. A pass with an
+Every verdict is tied to a real solver run, never the model's say-so. A pass with an
 unreachable witness is reported `VACUOUS`, and `PROVEN` is only awarded by an unbounded
 engine (k-induction / PDR); BMC alone is an honest `BOUNDED-PASS`.
 
@@ -109,20 +109,20 @@ The honest limits, so the claims above aren't read wider than they are:
 
 - **No full concurrent SVA.** Properties use the open-Yosys subset (immediate assertions
   + `$past`/`$rose`/`$stable`/`$anyseq`/`$anyconst`). Sequences and the full temporal
-  layer need the commercial Verific frontend — a deliberate non-goal (ADR-0002).
+  layer need the commercial Verific frontend, which is a deliberate non-goal (ADR-0002).
 - **Small, single-clock modules.** Counter/FIFO/arbiter scale (≲500 lines). No multi-clock
   or CDC, no full-chip, no industrial IP.
-- **Safety properties only** — no liveness or fairness.
+- **Safety properties only.** No liveness or fairness.
 - **The lightweight backend ignores assumptions.** `yosys-sat` (the pip-only default)
   **ignores `assume` cells** (ADR-0004), so assume-dependent properties can't be proven
-  and covers aren't discharged — use `--backend sby` for those. Both backends narrate
+  and covers aren't discharged. Use `--backend sby` for those. Both backends narrate
   counterexamples cycle-by-cycle.
 - **It never edits your RTL.** An `rtl_bug` verdict is terminal: Toroid diagnoses and
   pinpoints, it does not rewrite the design under test.
 - **LLM synthesis is non-deterministic.** A live re-run may propose a different (still
   gated) property set; the committed fixture is the pinned, reproducible artifact.
 - **The benchmarks are illustrative, not a benchmark claim.** Three tiny designs, no
-  confidence intervals and no named external baseline — they show the flow works and the
+  confidence intervals and no named external baseline. They show the flow works and the
   bug is caught, nothing more.
 - No floating-point, analog, gate-level, or timing verification.
 
@@ -131,13 +131,13 @@ The honest limits, so the claims above aren't read wider than they are:
 ## Run it
 
 **Prerequisites:** **Python ≥ 3.11** (check: `python --version`). For the actual
-verification you need a model checker — pick one:
+verification you need a model checker. Pick one:
 
-- **Lightweight (works on Windows, no admin):** `pip install yowasp-yosys` — Yosys as
+- **Lightweight (works on Windows, no admin):** `pip install yowasp-yosys`, which is Yosys as
   WebAssembly. Drives the built-in `sat` backend (internal minisat, no external
   solver). This is what the dev install (`.[dev]`) pulls in.
-- **Full stack:** the **OSS CAD Suite** (Yosys + SymbiYosys + Bitwuzla) on PATH —
-  https://github.com/YosysHQ/oss-cad-suite-build — for the `sby` backend, which honors
+- **Full stack:** the **OSS CAD Suite** (Yosys + SymbiYosys + Bitwuzla) on PATH
+  (https://github.com/YosysHQ/oss-cad-suite-build) for the `sby` backend, which honors
   `assume` cells and discharges covers (see ADR-0004). Linux is the supported path (it's
   what CI runs; use WSL2 on Windows); the native Windows build also works.
 
@@ -201,16 +201,16 @@ toroid equiv designs/max2.v designs/max2_min_bug.v --top-a max2 --top-b max2_min
 
 | Doc | What's in it |
 |---|---|
-| [DESIGN.md](DESIGN.md) | The full design and rationale — the single source of truth. |
+| [DESIGN.md](DESIGN.md) | The full design and the reasons behind it. |
 | [ROADMAP.md](ROADMAP.md) | The milestone checklist (the plan + what's done). |
 | [`docs/`](docs/) | Architecture decision records (ADRs) and long-form notes. |
 
 ## Tech stack
 
 Python 3.11 · Yosys + SymbiYosys + Bitwuzla (open formal stack, ISC/MIT) ·
-Anthropic SDK (`claude-opus-5-5` by default) · pytest / ruff / mypy. Pairs with **Congruent**
-(software equivalence) as the formal-methods-meets-AI portfolio spine.
+Anthropic SDK (`claude-opus-5-5` by default) · pytest / ruff / mypy. Pairs with
+**Congruent**, which does the same kind of checking for software.
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+MIT, see [LICENSE](LICENSE).
