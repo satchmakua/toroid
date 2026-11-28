@@ -112,6 +112,34 @@ The milestone checklist.
 
 ---
 
+## Real use (added 2026-11-28)
+
+From here on, Toroid gets put to work on real workloads before it gets new features. A
+milestone in this section is done when three things hold. The tool runs on a real workload
+on a schedule, not in a demo script. Nothing load-bearing is mocked: recorded fixtures are
+fine only when a live run made them and can remake them. And a result from that use is
+published here. It's part of one plan across my tools. Shared plumbing comes first: gatecheck
+on httpx with a public API, `kinescope.patch()`, whole applications as gatecheck targets, and
+probability and command graders. Then Sooth, my forecasting bot, and Countercheck, my
+store-chatbot checker, become the first hosts.
+
+- [ ] **R1 — Install path.** One script that sets up the OSS CAD Suite in WSL2, and a
+  container image with Toroid and the toolchain, so a first run is `docker run`.
+  **Test:** a clean WSL2 Ubuntu goes from nothing to `toroid verify` in under 10 minutes.
+- [ ] **R2 — A third-party corpus.** Ten small modules from open-source cores that ship
+  hand-written formal properties, starting with ZipCPU's FIFOs and skid buffers, whose
+  author's own properties are the answer key. Exact commits recorded.
+- [ ] **R3 — Measure.** For each module, run live synthesis and report the share of
+  properties that compile, prove or fail, and which of the author's properties Toroid also
+  found.
+- [ ] **R4 — Bugs I didn't plant.** Revert five real bug-fix commits from those cores'
+  histories and see whether Toroid catches each bug with a counterexample.
+  **Test:** R3's table and R4's results replace the counter-and-FIFO demo at the top of the
+  README.
+- [ ] **R5 — One record/replay layer.** `adapters/recorded.py` moves onto Kinescope bundles.
+
+---
+
 **North star:** one screenshot of *proven-or-waveform on real RTL* — every claim
 tied to a solver verdict — that a senior verification engineer would trust at a
 glance.
