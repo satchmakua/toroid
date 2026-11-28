@@ -13,7 +13,7 @@ authors = [{ name = "Satchel Hamilton" }]
 keywords = ["formal-verification", "model-checking", "rtl", "yosys", "symbiyosys", "llm"]
 
 dependencies = [
-    "anthropic>=0.69,<1.0",   # property synthesis + CEX classification
+    "anthropic>=0.112,<1.0",  # property synthesis + CEX classification (output_config effort)
     "pydantic>=2.7,<3.0",     # structured-output schemas
     # NOTE: no VCD reader is a runtime dep — the yosys-sat backend parses Yosys's own
     # `sat` model table, and adapters/witness.py (the .yw/VCD reader) is still a stub.

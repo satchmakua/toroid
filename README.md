@@ -208,7 +208,7 @@ toroid equiv designs/max2.v designs/max2_min_bug.v --top-a max2 --top-b max2_min
 ## Tech stack
 
 Python 3.11 · Yosys + SymbiYosys + Bitwuzla (open formal stack, ISC/MIT) ·
-Anthropic SDK (`claude-opus-4-8`) · pytest / ruff / mypy. Pairs with **Congruent**
+Anthropic SDK (`claude-opus-5-5` by default) · pytest / ruff / mypy. Pairs with **Congruent**
 (software equivalence) as the formal-methods-meets-AI portfolio spine.
 
 ## License

@@ -72,7 +72,7 @@ The demo that lands: a FIFO with an injected off-by-one in its full/empty logic.
 | Solver (alt) | **Z3** (MIT), **Yices** (GPLv3, opt-in) | Z3 for portability/debug; Yices fast on some queries but GPL, so never default/bundled. |
 | Trace format | **Yosys witness `.yw`** (parse) + **VCD** (display) | `.yw` is structured JSONL — clean to parse via Yosys's `ywio` module. VCD is for the human screenshot. |
 | Toolchain delivery | **OSS CAD Suite** | One nightly bundle: Yosys + sby + Bitwuzla + ABC + `yosys-witness`. Dev install = unpack + add to PATH. |
-| LLM | **Anthropic Python SDK**, `claude-opus-4-8` | Adaptive thinking (`thinking={"type":"adaptive"}`), `effort:"high"`. Property synthesis and CEX classification use **structured outputs** (`messages.parse()` + Pydantic) so output is schema-valid by construction. (Verified against the Anthropic API docs, 2026-06-28.) |
+| LLM | **Anthropic Python SDK**, `claude-opus-5-5` (override with `TOROID_MODEL`) | Adaptive thinking (`thinking={"type":"adaptive"}`), `effort:"high"` sent explicitly (Opus 5.5 defaults to `medium`; override with `TOROID_EFFORT`). Property synthesis and CEX classification use **structured outputs** (`messages.parse()` + Pydantic) so output is schema-valid by construction. (Verified against the Anthropic API docs, 2026-06-28; default moved from `claude-opus-4-8` to `claude-opus-5-5` on 2026-11-28.) |
 | Trace/VCD reader (display) | **`vcdvcd`** | Lightweight, maintained VCD reader for rendering human-facing waveforms; primary trace parse is `.yw`. |
 | Charts (benchmarks) | **matplotlib** | Proof-depth-vs-time and bug-catch-rate plots for the demo. |
 | CI | **GitHub Actions** + `YosysHQ/setup-oss-cad-suite@v4` | One-line toolchain in CI; Linux runner. |
@@ -266,7 +266,7 @@ class LLMAdapter(Protocol):
     def synthesize(self, iface: ModuleInterface, spec: str) -> PropertySet: ...
     def classify_cex(self, prop: Property, trace: Trace, iface: ModuleInterface) -> CexDiagnosis: ...
 ```
-Model: `claude-opus-4-8`, `thinking={"type":"adaptive"}`, `output_config={"effort":"high"}`, `messages.parse(output_format=...)`. No assistant prefill (rejected on 4.8) — structure comes from the schema.
+Model: `claude-opus-5-5`, `thinking={"type":"adaptive"}`, `output_config={"effort":"high"}`, `messages.parse(output_format=...)`. No assistant prefill (rejected since 4.6) — structure comes from the schema.
 
 ### 6.3 Discharge (`pipeline/discharge.py` + `adapters/sby.py`)
 

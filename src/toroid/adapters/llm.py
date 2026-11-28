@@ -6,10 +6,12 @@ of the pipeline stays deterministic and testable. Synthesis uses **structured
 outputs** (a Pydantic schema) so the response is schema-valid by construction; the
 `anthropic` import is lazy so the pure pipeline never depends on it.
 
-Model defaults (verified against the Anthropic API docs, 2026-06-28):
-  model    = "claude-opus-4-8"   (override via TOROID_MODEL)
-  thinking = {"type": "adaptive"}   # no budget_tokens (400 on 4.8)
-  no assistant prefill (rejected on 4.8) — structure comes from the schema.
+Model defaults (checked against the Anthropic API docs, 2026-11-28):
+  model    = "claude-opus-5-5"   (override via TOROID_MODEL)
+  effort   = "high"              (override via TOROID_EFFORT; Opus 5.5's own
+                                  default is "medium", so it's set explicitly)
+  thinking = {"type": "adaptive"}   # thinking can't be disabled on Opus 5.5
+  no assistant prefill (rejected since 4.6) — structure comes from the schema.
 """
 
 from __future__ import annotations
@@ -25,7 +27,8 @@ from toroid.domain.interface import ModuleInterface
 from toroid.domain.properties import Property, PropertyKind, PropertySet
 from toroid.domain.trace import Trace, summarize_trace
 
-DEFAULT_MODEL = "claude-opus-4-8"
+DEFAULT_MODEL = "claude-opus-5-5"
+DEFAULT_EFFORT = "high"
 
 #: Authoritative synthesis system prompt. `prompts/synth.system.md` mirrors this for
 #: human reference; this constant is what actually ships to the model.
@@ -196,8 +199,11 @@ def _user_prompt(interface: ModuleInterface, spec: str, feedback: str | None) ->
 class ClaudeAdapter:
     """Property synthesis backed by the Anthropic SDK (structured outputs)."""
 
-    def __init__(self, model: str | None = None, max_tokens: int = 16000) -> None:
+    def __init__(
+        self, model: str | None = None, max_tokens: int = 16000, effort: str | None = None
+    ) -> None:
         self.model = model or os.environ.get("TOROID_MODEL") or DEFAULT_MODEL
+        self.effort = effort or os.environ.get("TOROID_EFFORT") or DEFAULT_EFFORT
         self.max_tokens = max_tokens
         self._client: object | None = None
 
@@ -217,6 +223,7 @@ class ClaudeAdapter:
             max_tokens=self.max_tokens,
             system=SYNTH_SYSTEM,
             thinking={"type": "adaptive"},
+            output_config={"effort": self.effort},
             messages=[{"role": "user", "content": _user_prompt(interface, spec, feedback)}],
             output_format=_PropertySetOut,
         )
@@ -246,6 +253,7 @@ class ClaudeAdapter:
             max_tokens=self.max_tokens,
             system=CLASSIFY_SYSTEM,
             thinking={"type": "adaptive"},
+            output_config={"effort": self.effort},
             messages=[{"role": "user", "content": user}],
             output_format=_CexOut,
         )
