@@ -41,11 +41,29 @@ _ENDDEFS_RE = re.compile(r"^\$enddefinitions\b")
 
 
 class WitnessParser(Protocol):
-    def parse(self, path: Path, signal_names: Sequence[str]) -> Trace: ...
+    """Parses a solver's witness file into a trace."""
+    def parse(self, path: Path, signal_names: Sequence[str]) -> Trace:
+        """Parse a witness file.
+
+        Args:
+            path: The file.
+            signal_names: The signals to keep.
+
+        Returns:
+            The trace.
+        """
+        ...
 
 
 def _to_int(token: str) -> int | None:
-    """Binary token -> int. `x`/`z`/`-` (unknown) yield None rather than a fake 0."""
+    """Binary token -> int. `x`/`z`/`-` (unknown) yield None rather than a fake 0.
+
+    Args:
+        token: The binary value.
+
+    Returns:
+        Its value, or None if any bit is unknown.
+    """
     if not token or any(c in "xzXZ-" for c in token):
         return None
     try:
@@ -55,7 +73,15 @@ def _to_int(token: str) -> int | None:
 
 
 def parse_vcd_text(text: str, signal_names: Sequence[str]) -> Trace:
-    """Pure VCD → Trace (the testable core; `parse_vcd` is the thin file wrapper)."""
+    """Pure VCD → Trace (the testable core; `parse_vcd` is the thin file wrapper).
+
+    Args:
+        text: The VCD's text.
+        signal_names: The signals to keep.
+
+    Returns:
+        The trace.
+    """
     wanted = list(dict.fromkeys(signal_names))
     wanted_set = set(wanted)
 
@@ -150,5 +176,12 @@ def parse_vcd(path: Path, signal_names: Sequence[str]) -> Trace:
 
     Only `signal_names` are kept (the interface ports), each resolved to the formal
     wrapper's top scope. Returns an empty trace if the file yields no usable steps.
+
+    Args:
+        path: The VCD file.
+        signal_names: The signals to keep.
+
+    Returns:
+        The trace.
     """
     return parse_vcd_text(Path(path).read_text(encoding="utf-8", errors="replace"), signal_names)

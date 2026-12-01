@@ -1,5 +1,4 @@
-"""Property synthesis with a compile-gate + anti-vacuity repair loop. See
-DESIGN.md §6.2.
+"""Property synthesis with a compile-gate + anti-vacuity repair loop. See DESIGN.md §6.2.
 
 The LLM proposes a `PropertySet`; before anything reaches a solver we (1) enforce
 the anti-vacuity invariant (every assert needs a cover) and (2) run the Yosys
@@ -25,13 +24,33 @@ from toroid.render.checker import render_wrapper
 
 
 class Synthesizer(Protocol):
+    """What synthesis needs from the LLM: a property set for a design."""
     def synthesize(
         self, interface: ModuleInterface, spec: str, *, feedback: str | None = None
-    ) -> PropertySet: ...
+    ) -> PropertySet:
+        """Propose a property set for a design.
+
+        Args:
+            interface: The design's interface.
+            spec: The design's specification, in prose.
+            feedback: What was wrong with the last attempt, on a repair round.
+
+        Returns:
+            The proposed properties.
+        """
+        ...
 
 
 @dataclass(frozen=True, slots=True)
 class SynthResult:
+    """What synthesis produced, and whether it compiled.
+
+    Attributes:
+        pset: The last property set proposed.
+        compiled: Whether it passed the compile gate and the anti-vacuity check.
+        attempts: How many proposals it took.
+        errors: The last failure's diagnostics.
+    """
     pset: PropertySet
     compiled: bool
     attempts: int
@@ -48,6 +67,20 @@ def synthesize_properties(
     workdir: Path,
     max_repairs: int = 3,
 ) -> SynthResult:
+    """Propose properties, repairing them until they compile and every assert has a cover.
+
+    Args:
+        interface: The design's interface.
+        spec: The design's specification, in prose.
+        llm: The synthesizer.
+        yosys: The Yosys adapter, for the compile gate.
+        duts: The design's RTL files.
+        workdir: Where the wrapper is written.
+        max_repairs: The most repair rounds.
+
+    Returns:
+        The last property set, whether it compiled, and how many attempts it took.
+    """
     top = f"{interface.top}_fv"
     feedback: str | None = None
     pset = PropertySet()

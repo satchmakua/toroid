@@ -1,5 +1,6 @@
-"""Yosys adapter: interface extraction (`write_json`) and the compile gate
-(`read_verilog -formal`). See DESIGN.md §6.1.
+"""Yosys adapter: interface extraction (`write_json`) and the compile gate.
+
+The gate is `read_verilog -formal`. See DESIGN.md §6.1.
 
 The parsing of `write_json` output is a pure function (`parse_write_json`) tested
 offline against captured JSON; only `YosysCli` shells out to the toolchain.
@@ -23,14 +24,25 @@ from toroid.domain.interface import Direction, ModuleInterface, Port
 
 @dataclass(frozen=True, slots=True)
 class CompileResult:
+    """Whether the wrapper elaborated, and the diagnostics if it didn't.
+
+    Attributes:
+        ok: Whether it compiled.
+        errors: The diagnostics, fed back to the synthesis repair loop.
+    """
     ok: bool
     errors: str = ""  # structured diagnostics fed back to the synthesis repair loop
 
 
 def find_yosys() -> str | None:
-    """Locate a usable Yosys: native `yosys` (OSS CAD Suite), else the pip-installed
-    WebAssembly build `yowasp-yosys` — checked on PATH and next to the interpreter,
-    since console scripts in a venv aren't always on PATH."""
+    """Locate a usable Yosys: native `yosys` (OSS CAD Suite), else `yowasp-yosys`.
+
+    The WebAssembly build is checked on PATH and next to the interpreter, since console
+    scripts in a venv aren't always on PATH.
+
+    Returns:
+        The command, or None if neither is found.
+    """
     for name in ("yosys", "yowasp-yosys"):
         if shutil.which(name):
             return name
@@ -42,11 +54,33 @@ def find_yosys() -> str | None:
 
 
 class YosysAdapter(Protocol):
-    def extract_interface(self, sources: list[Path], top: str) -> ModuleInterface: ...
+    """What the pipeline needs from Yosys: interface extraction and the compile gate."""
+    def extract_interface(self, sources: list[Path], top: str) -> ModuleInterface:
+        """Extract a design's interface.
+
+        Args:
+            sources: The RTL files.
+            top: The top module.
+
+        Returns:
+            The interface.
+        """
+        ...
 
     def compile_check(
         self, sources: list[Path], wrapper: Path, top: str
-    ) -> CompileResult: ...
+    ) -> CompileResult:
+        """Run the compile gate on a wrapper.
+
+        Args:
+            sources: The RTL files.
+            wrapper: The formal wrapper.
+            top: The wrapper's module.
+
+        Returns:
+            Whether it compiled, with the diagnostics.
+        """
+        ...
 
 
 # --- pure parsing + heuristics (unit-tested offline) ---------------------------
@@ -68,13 +102,20 @@ def _looks_like_reset(name: str, direction: Direction, width: int) -> bool:
 
 
 def _is_active_low(name: str) -> bool:
-    """True for the conventional active-low reset spellings: `rst_n`, `reset_n`,
-    `rst_b`, `rstn`, `resetn`.
+    """True for the conventional active-low reset spellings.
+
+    Those are `rst_n`, `reset_n`, `rst_b`, `rstn` and `resetn`.
 
     Suffix-anchored on purpose. A name that merely *ends in* "n" — `rst_in`,
     `reset_in` — is an active-HIGH reset; treating it as active-low inverts the reset
     assumption in the rendered wrapper and hands the LLM a wrong "authoritative"
     interface, so this must not over-fire.
+
+    Args:
+        name: The reset's name.
+
+    Returns:
+        Whether it is active-low.
     """
     return name.lower().endswith(_ACTIVE_LOW_SUFFIXES)
 
@@ -83,6 +124,16 @@ def parse_write_json(data: dict[str, Any], top: str) -> ModuleInterface:
     """Build a `ModuleInterface` from Yosys `write_json` output.
 
     Port width is `len(port["bits"])`; clock/reset are detected by name heuristics.
+
+    Args:
+        data: The parsed JSON.
+        top: The top module.
+
+    Returns:
+        The interface.
+
+    Raises:
+        KeyError: If `top` isn't in the output.
     """
     modules = data.get("modules", {})
     if top not in modules:
@@ -119,7 +170,15 @@ def parse_write_json(data: dict[str, Any], top: str) -> ModuleInterface:
 
 
 class YosysCli:
-    """Real adapter that shells out to `yosys`."""
+    """Real adapter that shells out to `yosys`.
+
+    Args:
+        executable: The yosys command.
+        timeout: Seconds a run may take.
+
+    Raises:
+        ToolchainError: If the command isn't found.
+    """
 
     def __init__(self, executable: str = "yosys", *, timeout: float = 300.0) -> None:
         self.executable = executable
@@ -155,6 +214,19 @@ class YosysCli:
         # The output (and inputs) must live under the process CWD: the yowasp-yosys
         # WASM sandbox only mounts the current directory. Use a CWD-relative temp
         # dir and relative paths — which native Yosys handles identically.
+        """Run `write_json` on the design and parse its interface.
+
+        Args:
+            sources: The RTL files.
+            top: The top module.
+            workdir: Where to write the JSON; a temporary directory when omitted.
+
+        Returns:
+            The interface.
+
+        Raises:
+            ToolchainError: If Yosys fails or writes no JSON.
+        """
         if workdir is None:
             base = Path(tempfile.mkdtemp(prefix="_toroid_iface_", dir="."))
             made = True
@@ -180,6 +252,16 @@ class YosysCli:
     def compile_check(
         self, sources: list[Path], wrapper: Path, top: str
     ) -> CompileResult:
+        """Run the compile gate: read the design and the wrapper with ``read_verilog -formal``.
+
+        Args:
+            sources: The RTL files.
+            wrapper: The formal wrapper.
+            top: The wrapper's module.
+
+        Returns:
+            Whether it compiled, with the diagnostics.
+        """
         reads = "; ".join(
             f"read_verilog -formal {os.path.relpath(s)}" for s in [*sources, wrapper]
         )

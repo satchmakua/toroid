@@ -1,8 +1,10 @@
-"""Toroid — an agent that synthesizes formal properties for RTL, runs a model
-checker, and iterates on counterexamples. The LLM proposes; the solver disposes.
+"""Toroid — an agent that synthesizes formal properties for RTL and checks them.
 
-See DESIGN.md for the full architecture. Public surface is intentionally small;
-the build loop deepens the pipeline milestone by milestone (see ROADMAP.md).
+It runs a model checker and iterates on counterexamples. The LLM proposes; the solver
+disposes.
+
+See DESIGN.md for the full architecture and ROADMAP.md for the milestones. The
+public surface is intentionally small.
 """
 
 from __future__ import annotations

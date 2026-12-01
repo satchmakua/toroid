@@ -4,10 +4,12 @@
 // Behavior: synchronous active-high reset clears `count` to 0. When `en` is high,
 // `count` increments, saturating at 15 (does not wrap). When `en` is low, `count`
 // holds its value.
+//
+// Clocking and reset: one clock, `clk`; `rst` is synchronous and active high.
 module counter (
     input            clk,
     input            rst,   // synchronous, active-high
-    input            en,
+    input            en,    // increment this cycle
     output reg [3:0] count
 );
     always @(posedge clk) begin

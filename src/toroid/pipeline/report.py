@@ -1,5 +1,6 @@
-"""Aggregate `PropertyResult`s into a Markdown report. Pure and testable; the
-Markdown is the demo screenshot, and the same data serializes to JSON for the
+"""Aggregate `PropertyResult`s into a Markdown report. Pure and testable.
+
+The Markdown is the demo screenshot, and the same data serializes to JSON for the
 benchmark scripts. See DESIGN.md §6.5.
 """
 
@@ -21,11 +22,27 @@ _BADGE = {
 
 
 def badge(verdict: Verdict) -> str:
+    """The report's badge for a verdict.
+
+    Args:
+        verdict: The verdict.
+
+    Returns:
+        The badge.
+    """
     return _BADGE[verdict]
 
 
 def render_report(interface: ModuleInterface, results: Sequence[PropertyResult]) -> str:
-    """Render a verdict table + per-property detail as Markdown."""
+    """Render a verdict table + per-property detail as Markdown.
+
+    Args:
+        interface: The design's interface.
+        results: The results.
+
+    Returns:
+        The report.
+    """
     lines: list[str] = []
     lines.append(f"# Toroid report — `{interface.top}`")
     lines.append("")

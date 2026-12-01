@@ -16,6 +16,16 @@ from toroid.domain.trace import Trace
 
 
 class Verdict(StrEnum):
+    """The verdict taxonomy: how a property fared, honestly.
+
+    Attributes:
+        PROVEN: Unbounded: k-induction or PDR passed, no counterexample.
+        BOUNDED_PASS: BMC to depth k found no counterexample within k; not unbounded.
+        FALSIFIED: A counterexample was found; the trace is attached.
+        VACUOUS: The assert passed, but its cover is unreachable.
+        INCONCLUSIVE: A timeout, a resource limit, or the solver gave up.
+        ERROR: A compile or elaboration failure; it never reached a solver.
+    """
     PROVEN = "proven"  # unbounded: k-induction or pdr passed, no CEX
     BOUNDED_PASS = "bounded_pass"  # BMC to depth k, no CEX within k (NOT unbounded)
     FALSIFIED = "falsified"  # CEX found — trace attached
@@ -31,8 +41,20 @@ class Verdict(StrEnum):
 
 @dataclass(frozen=True, slots=True)
 class RawOutcome:
-    """The per-property raw results gathered from SymbiYosys task runs, before the
-    policy layer maps them to a single `Verdict`. `None` means "task not run"."""
+    """The per-property raw results gathered from SymbiYosys task runs.
+
+    They are gathered before the policy layer maps them to a single `Verdict`. `None`
+    means "task not run".
+
+    Attributes:
+        bmc_pass: Whether bounded model checking found no counterexample within the depth.
+        prove_pass: Whether k-induction proved it.
+        pdr_pass: Whether IC3/PDR proved it.
+        cover_reachable: Whether its reachability witness is reachable.
+        depth: The depth checked.
+        falsified: Whether a counterexample was found.
+        error: Whether it failed to compile.
+    """
 
     bmc_pass: bool | None = None  # bounded model checking, no CEX within depth
     prove_pass: bool | None = None  # k-induction proof
@@ -48,7 +70,20 @@ class RawOutcome:
 
 @dataclass(frozen=True, slots=True)
 class PropertyResult:
-    """The final, reportable result for one property."""
+    """The final, reportable result for one property.
+
+    Attributes:
+        pid: The property's id.
+        verdict: Its verdict.
+        summary: Its one-line description.
+        engine: The engine that decided it, e.g. "smtbmc/bitwuzla" or "abc/pdr".
+        depth: The depth it was checked to.
+        trace_yw: The structured witness, when falsified.
+        trace_vcd: The waveform, when falsified.
+        trace: The parsed counterexample, when falsified.
+        wall_seconds: How long it took.
+        detail: Anything else worth reporting.
+    """
 
     pid: str
     verdict: Verdict

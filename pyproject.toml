@@ -28,8 +28,8 @@ wasm = ["yowasp-yosys>=0.45"]
 bench = ["matplotlib>=3.7"]  # charts for benchmarks/ (text/CSV output works without it)
 dev = [
     "pytest>=8.0",
-    "ruff>=0.6",
-    "mypy>=1.11",
+    "ruff>=0.17,<0.18",
+    "mypy>=2.4,<3",
     "hypothesis>=6.0",
     "yowasp-yosys>=0.45",
 ]
@@ -42,6 +42,9 @@ Homepage = "https://github.com/satchmakua/toroid"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+toroid = ["py.typed"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -57,7 +60,27 @@ line-length = 100
 src = ["src", "tests"]
 
 [tool.ruff.lint]
-select = ["E", "F", "I", "UP", "B"]
+select = ["E", "F", "I", "UP", "B", "D"]
+ignore = ["D105", "D107"]  # magic methods; __init__ (documented on the class)
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["D"]
+"benchmarks/**" = ["D"]
+"examples/**" = ["D"]
+
+# pydoclint runs in its own environment (`pipx run`, see the CI workflow): its parser,
+# docstring-parser-fork, installs as the same `docstring_parser` module the anthropic SDK's
+# docstring-parser does, so the two can't share one.
+[tool.pydoclint]
+style = "google"
+arg-type-hints-in-docstring = false
+check-return-types = false
+check-yield-types = false
+skip-checking-short-docstrings = false
+exclude = '\.git|\.venv|tests|benchmarks|examples'
 
 [tool.mypy]
 python_version = "3.11"

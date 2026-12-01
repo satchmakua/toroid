@@ -3,19 +3,26 @@
 // the classic FIFO full/empty bug. Everything else matches fifo.v.
 //
 // Module is named `fifo` (same top) so the same property file applies to both.
+// Keep the bug: it is the fixture the FIFO demo and tests catch.
+//
+// Parameters:
+//   WIDTH - Bits per entry.
+//   DEPTH - Number of entries. The pointers and the full test assume 4.
+//
+// Clocking and reset: one clock, `clk`; `rst` is synchronous and active high.
 module fifo #(
     parameter WIDTH = 8,
     parameter DEPTH = 4
 ) (
     input              clk,
-    input              rst,
-    input              wr_en,
-    input              rd_en,
+    input              rst,    // synchronous, active-high
+    input              wr_en,  // write `wdata` this cycle; ignored when full
+    input              rd_en,  // drop the oldest entry this cycle; ignored when empty
     input  [WIDTH-1:0] wdata,
-    output [WIDTH-1:0] rdata,
+    output [WIDTH-1:0] rdata,  // the oldest entry; meaningful only when not empty
     output             full,
     output             empty,
-    output [2:0]       count
+    output [2:0]       count   // occupancy, 0 to DEPTH
 );
     reg [WIDTH-1:0] mem [0:DEPTH-1];
     reg [1:0]       wptr, rptr;

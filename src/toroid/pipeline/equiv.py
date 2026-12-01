@@ -1,7 +1,8 @@
-"""RTL-to-RTL equivalence checking (DESIGN.md §7, M4-stretch). Builds a miter from
-two designs sharing one interface and discharges "outputs always equal". PROVEN means
-equivalent; FALSIFIED yields a distinguishing input — the hardware sibling of
-Congruent's software equivalence checking.
+"""RTL-to-RTL equivalence checking (DESIGN.md §7, M4-stretch).
+
+It builds a miter from two designs sharing one interface and discharges "outputs
+always equal". PROVEN means equivalent; FALSIFIED yields a distinguishing input — the
+hardware sibling of Congruent's software equivalence checking.
 
 Combinational equivalence is assumption-free, so it runs on the yosys-sat backend
 (no reset needed). Sequential equivalence with differing reset states needs the sby
@@ -49,6 +50,21 @@ def check_equivalence(
     workdir: Path,
     depth: int = 20,
 ) -> PropertyResult:
+    """Check that two designs' outputs always agree, through a miter.
+
+    Args:
+        spec: The reference design's file.
+        top_a: Its top module.
+        impl: The other design's file.
+        top_b: Its top module, which must have the same interface.
+        yosys: The Yosys adapter.
+        runner: The discharge backend.
+        workdir: Where the jobs run.
+        depth: The bound.
+
+    Returns:
+        The result: PROVEN when equivalent, FALSIFIED with a distinguishing input when not.
+    """
     summary = f"{top_a} ≡ {top_b}"
     iface_a = yosys.extract_interface([spec], top_a)
     iface_b = yosys.extract_interface([impl], top_b)

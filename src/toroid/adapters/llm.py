@@ -1,5 +1,6 @@
-"""LLM adapter: property synthesis (M2) and counterexample classification (M3) via
-Claude. See DESIGN.md §6.2.
+"""LLM adapter: property synthesis (M2) and counterexample classification (M3) via Claude.
+
+See DESIGN.md §6.2.
 
 The one stochastic component in the system, isolated behind a Protocol so the rest
 of the pipeline stays deterministic and testable. Synthesis uses **structured
@@ -60,6 +61,13 @@ fix exactly those problems and re-emit the full corrected set."""
 
 
 class CexCause(StrEnum):
+    """Why a counterexample happened, as the LLM classifies it.
+
+    Attributes:
+        RTL_BUG: The design violates a correct property; terminal.
+        OVER_STRONG: The property is too strict; refine it.
+        MISSING_ASSUMPTION: The environment needs a constraint.
+    """
     RTL_BUG = "rtl_bug"  # the design violates a correct property — terminal
     OVER_STRONG = "over_strong"  # the property is too strict — refine it
     MISSING_ASSUMPTION = "missing_assumption"  # the environment needs a constraint
@@ -67,7 +75,13 @@ class CexCause(StrEnum):
 
 @dataclass(frozen=True, slots=True)
 class CexDiagnosis:
-    """The LLM's read of a counterexample: cause + narration + an optional patch."""
+    """The LLM's read of a counterexample: cause + narration + an optional patch.
+
+    Attributes:
+        cause: Why it happened.
+        narration: The counterexample, told cycle by cycle.
+        proposed_patch: A refined assert or a new assume, per the cause; None for an RTL bug.
+    """
 
     cause: CexCause
     narration: str
@@ -94,13 +108,36 @@ original pid for an over_strong refinement; give an assume a fresh pid."""
 
 
 class LLMAdapter(Protocol):
+    """What the pipeline needs from an LLM: property synthesis and counterexample triage."""
     def synthesize(
         self, interface: ModuleInterface, spec: str, *, feedback: str | None = None
-    ) -> PropertySet: ...
+    ) -> PropertySet:
+        """Propose a property set for a design.
+
+        Args:
+            interface: The design's interface.
+            spec: The design's specification, in prose.
+            feedback: What was wrong with the last attempt, on a repair round.
+
+        Returns:
+            The proposed properties.
+        """
+        ...
 
     def classify_cex(
         self, prop: Property, trace: Trace, interface: ModuleInterface
-    ) -> CexDiagnosis: ...
+    ) -> CexDiagnosis:
+        """Diagnose a counterexample to a property.
+
+        Args:
+            prop: The falsified property.
+            trace: The counterexample.
+            interface: The design's interface.
+
+        Returns:
+            The diagnosis.
+        """
+        ...
 
 
 # --- structured-output schema (Pydantic) ---------------------------------------
@@ -165,7 +202,14 @@ def _to_domain(out: _PropertySetOut) -> PropertySet:
 
 
 def render_interface(interface: ModuleInterface) -> str:
-    """Compact, model-facing description of the interface (the grounding)."""
+    """Compact, model-facing description of the interface (the grounding).
+
+    Args:
+        interface: The interface.
+
+    Returns:
+        The description.
+    """
     reset = interface.reset
     if reset:
         reset += " (active-high)" if interface.reset_active_high else " (active-low)"
@@ -197,7 +241,13 @@ def _user_prompt(interface: ModuleInterface, spec: str, feedback: str | None) ->
 
 
 class ClaudeAdapter:
-    """Property synthesis backed by the Anthropic SDK (structured outputs)."""
+    """Property synthesis backed by the Anthropic SDK (structured outputs).
+
+    Args:
+        model: The Claude model; `TOROID_MODEL`, else claude-opus-5-5, when omitted.
+        max_tokens: The most tokens a reply may take.
+        effort: The effort level; `TOROID_EFFORT`, else high, when omitted.
+    """
 
     def __init__(
         self, model: str | None = None, max_tokens: int = 16000, effort: str | None = None
@@ -217,6 +267,19 @@ class ClaudeAdapter:
     def synthesize(
         self, interface: ModuleInterface, spec: str, *, feedback: str | None = None
     ) -> PropertySet:
+        """Ask Claude for a property set, through the structured-output schema.
+
+        Args:
+            interface: The design's interface.
+            spec: The design's specification, in prose.
+            feedback: What was wrong with the last attempt, on a repair round.
+
+        Returns:
+            The proposed properties.
+
+        Raises:
+            RuntimeError: If the reply has no parseable property set.
+        """
         client = self._ensure_client()
         response = client.messages.parse(  # type: ignore[attr-defined]
             model=self.model,
@@ -235,6 +298,19 @@ class ClaudeAdapter:
     def classify_cex(
         self, prop: Property, trace: Trace, interface: ModuleInterface
     ) -> CexDiagnosis:
+        """Ask Claude to diagnose a counterexample, through the structured-output schema.
+
+        Args:
+            prop: The falsified property.
+            trace: The counterexample.
+            interface: The design's interface.
+
+        Returns:
+            The diagnosis.
+
+        Raises:
+            RuntimeError: If the reply has no parseable diagnosis.
+        """
         client = self._ensure_client()
         user = "\n".join(
             [

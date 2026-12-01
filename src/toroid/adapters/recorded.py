@@ -1,8 +1,9 @@
-"""Recorded LLM outputs — the standing pattern for the LLM paths: run the real
-model once with a key, commit the structured result as a fixture, and replay it in
-CI with no key. `RecordedLLM` implements the same `synthesize` / `classify_cex`
-surface as `ClaudeAdapter`, so the whole synth/refine pipeline runs offline against
-real captured Claude output.
+"""Recorded LLM outputs — the standing pattern for the LLM paths.
+
+Run the real model once with a key, commit the structured result as a fixture, and
+replay it in CI with no key. `RecordedLLM` implements the same `synthesize` /
+`classify_cex` surface as `ClaudeAdapter`, so the whole synth/refine pipeline runs
+offline against real captured Claude output.
 """
 
 from __future__ import annotations
@@ -21,6 +22,14 @@ from toroid.loaders import load_property_set, property_from_dict, property_to_di
 
 
 def diagnosis_to_dict(d: CexDiagnosis) -> dict[str, Any]:
+    """Serialize a diagnosis to the fixture's JSON shape.
+
+    Args:
+        d: The diagnosis.
+
+    Returns:
+        The cause, the narration and the patch, if any.
+    """
     return {
         "cause": d.cause.value,
         "narration": d.narration,
@@ -29,6 +38,14 @@ def diagnosis_to_dict(d: CexDiagnosis) -> dict[str, Any]:
 
 
 def diagnosis_from_dict(data: dict[str, Any]) -> CexDiagnosis:
+    """Read a diagnosis back from the fixture's JSON shape.
+
+    Args:
+        data: The serialized diagnosis.
+
+    Returns:
+        The diagnosis.
+    """
     patch = property_from_dict(data["patch"]) if data.get("patch") else None
     return CexDiagnosis(
         cause=CexCause(data["cause"]), narration=data["narration"], proposed_patch=patch
@@ -37,7 +54,12 @@ def diagnosis_from_dict(data: dict[str, Any]) -> CexDiagnosis:
 
 @dataclass(slots=True)
 class RecordedLLM:
-    """Replays a recorded synthesis and a sequence of recorded diagnoses."""
+    """Replays a recorded synthesis and a sequence of recorded diagnoses.
+
+    Attributes:
+        synth: The recorded property set.
+        diagnoses: The recorded diagnoses, in order.
+    """
 
     synth: PropertySet
     diagnoses: list[CexDiagnosis]
@@ -45,6 +67,15 @@ class RecordedLLM:
 
     @classmethod
     def from_files(cls, synth_path: Path, classify_path: Path | None = None) -> RecordedLLM:
+        """Load the recorded synthesis and, if given, the recorded diagnoses.
+
+        Args:
+            synth_path: The synthesis fixture.
+            classify_path: The diagnoses fixture; None for none.
+
+        Returns:
+            The replayer.
+        """
         synth = load_property_set(synth_path)
         diagnoses: list[CexDiagnosis] = []
         if classify_path is not None:
@@ -61,11 +92,34 @@ class RecordedLLM:
     ) -> PropertySet:
         # The recorded set already passed the compile gate live, so no repair is
         # needed on replay (feedback is ignored).
+        """Return the recorded property set, whatever is asked.
+
+        Args:
+            interface: Ignored.
+            spec: Ignored.
+            feedback: Ignored.
+
+        Returns:
+            The recorded property set.
+        """
         return self.synth
 
     def classify_cex(
         self, prop: Property, trace: Trace, interface: ModuleInterface
     ) -> CexDiagnosis:
+        """Return the next recorded diagnosis, repeating the last once they run out.
+
+        Args:
+            prop: Ignored.
+            trace: Ignored.
+            interface: Ignored.
+
+        Returns:
+            The diagnosis.
+
+        Raises:
+            RuntimeError: If no diagnoses were recorded.
+        """
         if not self.diagnoses:
             raise RuntimeError("no recorded diagnoses to replay")
         d = self.diagnoses[min(self._idx, len(self.diagnoses) - 1)]
@@ -74,6 +128,12 @@ class RecordedLLM:
 
 
 def write_classify_fixture(path: Path, diagnoses: Sequence[CexDiagnosis]) -> None:
+    """Write diagnoses to a fixture file.
+
+    Args:
+        path: The file.
+        diagnoses: The diagnoses, in order.
+    """
     path.parent.mkdir(parents=True, exist_ok=True)
     payload = {"diagnoses": [diagnosis_to_dict(d) for d in diagnoses]}
     path.write_text(json.dumps(payload, indent=2), encoding="utf-8")

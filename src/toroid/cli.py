@@ -43,7 +43,11 @@ _NO_YOSYS_HELP = (
 
 
 def _demo_interface() -> ModuleInterface:
-    """A small 4-bit saturating counter — the canonical M0/M1 sample DUT."""
+    """A small 4-bit saturating counter — the canonical M0/M1 sample DUT.
+
+    Returns:
+        Its interface.
+    """
     return ModuleInterface(
         top="counter",
         ports=(
@@ -89,7 +93,11 @@ def _demo_property_set() -> PropertySet:
 
 
 def _demo_results() -> list[PropertyResult]:
-    """Illustrate the honesty layer: feed raw outcomes through the real policy."""
+    """Illustrate the honesty layer: feed raw outcomes through the real policy.
+
+    Returns:
+        One result per verdict kind.
+    """
     p1 = decide_verdict(RawOutcome(prove_pass=True, cover_reachable=True, depth=20))
     p2 = decide_verdict(RawOutcome(bmc_pass=True, prove_pass=False, cover_reachable=True, depth=20))
     return [
@@ -307,6 +315,11 @@ def _cmd_extract(args: argparse.Namespace) -> int:
 
 
 def build_parser() -> argparse.ArgumentParser:
+    """Build the ``toroid`` command line: verify, extract, equiv, demo and version.
+
+    Returns:
+        The parser.
+    """
     parser = argparse.ArgumentParser(prog="toroid", description=__doc__)
     sub = parser.add_subparsers(dest="command")
 
@@ -366,8 +379,10 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def _force_utf8_stdout() -> None:
-    """Avoid UnicodeEncodeError when printing report glyphs to a legacy
-    (cp1252) Windows console. No-op where stdout can't be reconfigured."""
+    """Avoid UnicodeEncodeError when printing report glyphs to a legacy Windows console.
+
+    No-op where stdout can't be reconfigured.
+    """
     for stream in (sys.stdout, sys.stderr):
         reconfigure = getattr(stream, "reconfigure", None)
         if reconfigure is not None:
@@ -378,6 +393,14 @@ def _force_utf8_stdout() -> None:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
+    """Run the command line.
+
+    Args:
+        argv: The arguments; None for `sys.argv`.
+
+    Returns:
+        The exit status.
+    """
     _force_utf8_stdout()
     parser = build_parser()
     args = parser.parse_args(argv)

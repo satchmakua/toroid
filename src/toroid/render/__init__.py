@@ -1,2 +1,4 @@
-"""Rendering: turn the domain property model into concrete SystemVerilog that the
-open Yosys frontend accepts (the supported subset only)."""
+"""Rendering: turn the domain property model into concrete SystemVerilog.
+
+Only the subset the open Yosys frontend accepts is emitted.
+"""
