@@ -23,14 +23,30 @@ def _decl(port: Port, *, driven: bool) -> str:
 
     `(* keep *)` stops the optimizer from dissolving the signal so it survives into
     the counterexample trace (VCD/.yw) under its real name — essential for readable
-    cycle-by-cycle narration (M3)."""
+    cycle-by-cycle narration (M3).
+
+    Args:
+        port: The port.
+        driven: Whether the wrapper drives it with symbolic stimulus.
+
+    Returns:
+        The declaration.
+    """
     span = f"[{port.width - 1}:0] " if port.is_vector else ""
     suffix = " = $anyseq" if driven else ""
     return f"{_INDENT}(* keep *) wire {span}{port.name}{suffix};"
 
 
 def render_wrapper(interface: ModuleInterface, pset: PropertySet) -> str:
-    """Produce the `<top>_fv` formal wrapper as SystemVerilog source."""
+    """Produce the `<top>_fv` formal wrapper as SystemVerilog source.
+
+    Args:
+        interface: The design's interface.
+        pset: The properties.
+
+    Returns:
+        The wrapper's source.
+    """
     top = interface.top
     clk = interface.clock or "clk"
 

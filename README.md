@@ -150,7 +150,7 @@ pip install -e ".[dev]"     # once (includes yowasp-yosys)
 
 make demo                   # ONE COMMAND: prove real RTL, catch a real bug with a
                             # counterexample, and check equivalence. No key, no OSS CAD
-                            # Suite. (`make check` = lint + typecheck + tests.)
+                            # Suite. (`make check` = lint + docstrings + typecheck + tests.)
 
 toroid demo               # offline showcase: render a wrapper + a sample report
 # Verify real RTL (run from the repo root; yowasp-yosys is sandboxed to the CWD):
@@ -193,7 +193,7 @@ toroid equiv designs/max2.v designs/max2_min_bug.v --top-a max2 --top-b max2_min
 | `toroid equiv <a.v> <b.v> --top-a A --top-b B` | Prove two designs equivalent, or find a distinguishing input. |
 | `toroid extract <rtl…> --top <name>` | Print the extracted interface model (debug). |
 | `pytest` / `pytest -m integration` | Unit tests / live end-to-end tests. |
-| `ruff check . && mypy` | Lint + typecheck. |
+| `make lint && mypy` | Lint (ruff + pydoclint) + typecheck. |
 
 ---
 

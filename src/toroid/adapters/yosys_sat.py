@@ -1,7 +1,8 @@
-"""A Yosys-only discharge backend using Yosys's built-in `sat` command (internal
-minisat) — **no external SMT solver and no SymbiYosys required**. This makes the
-full proof-or-counterexample flow runnable anywhere Yosys is available, including
-Windows via `pip install yowasp-yosys`.
+"""A Yosys-only discharge backend using Yosys's built-in `sat` command (internal minisat).
+
+**No external SMT solver and no SymbiYosys required.** This makes the full
+proof-or-counterexample flow runnable anywhere Yosys is available, including Windows
+via `pip install yowasp-yosys`.
 
 It implements the same `SbyJobRunner` contract as the SymbiYosys backend, so
 `pipeline.discharge` is agnostic to which one it drives.
@@ -39,9 +40,18 @@ _MODEL_ROW = re.compile(r"^\s*(\d+)\s+\\([\w.]+)\s+(-?\d+)\s+[0-9a-fx?]+\s+[01xz
 
 
 def parse_sat_model(stdout: str, signal_names: Sequence[str]) -> Trace:
-    """Parse Yosys `sat`'s model table into a Trace, keeping `signal_names` (matched
-    against the `\\name` column, e.g. interface ports). Steps are renumbered 0-based
-    in solver order."""
+    r"""Parse Yosys `sat`'s model table into a Trace, keeping `signal_names`.
+
+    The names are matched against the `\name` column (e.g. interface ports). Steps are
+    renumbered 0-based in solver order.
+
+    Args:
+        stdout: The console output.
+        signal_names: The signals to keep.
+
+    Returns:
+        The trace.
+    """
     wanted = list(dict.fromkeys(signal_names))  # preserve order, dedupe
     wanted_set = set(wanted)
     builder = _Builder()
@@ -59,7 +69,17 @@ def parse_sat_model(stdout: str, signal_names: Sequence[str]) -> Trace:
 
 
 def parse_sat_output(stdout: str, mode: SbyMode, depth: int, vcd: Path | None) -> SbyRunResult:
-    """Map Yosys `sat` console output to a structured result."""
+    """Map Yosys `sat` console output to a structured result.
+
+    Args:
+        stdout: The console output.
+        mode: The job's mode.
+        depth: The bound it ran to.
+        vcd: The trace file it was asked to write, if any.
+
+    Returns:
+        The result.
+    """
     status: SbyStatus
     if "model found: FAIL!" in stdout:
         status = "fail"
@@ -81,7 +101,15 @@ def parse_sat_output(stdout: str, mode: SbyMode, depth: int, vcd: Path | None) -
 
 
 class YosysSatCli:
-    """Discharge backend backed by `yosys -p '... sat ...'`."""
+    """Discharge backend backed by `yosys -p '... sat ...'`.
+
+    Args:
+        executable: The yosys command; `find_yosys()` when omitted.
+        timeout: Seconds a run may take.
+
+    Raises:
+        ToolchainError: If no Yosys is found.
+    """
 
     def __init__(self, executable: str | None = None, *, timeout: float = 300.0) -> None:
         exe = executable or find_yosys()
@@ -94,6 +122,14 @@ class YosysSatCli:
         self.timeout = timeout
 
     def run_job(self, job: SbyJob) -> SbyRunResult:
+        """Run the job as a Yosys `sat` script.
+
+        Args:
+            job: The job.
+
+        Returns:
+            What it found; a cover job comes back unknown.
+        """
         outdir = job.workdir / job.name
         outdir.mkdir(parents=True, exist_ok=True)
         vcd = outdir / "trace.vcd"
@@ -131,6 +167,15 @@ class YosysSatCli:
     def parse_trace(
         self, result: SbyRunResult, signal_names: Sequence[str]
     ) -> Trace | None:
+        """Parse a failed job's model table into a trace.
+
+        Args:
+            result: The job's result.
+            signal_names: The signals to keep.
+
+        Returns:
+            The trace, or None if the job didn't fail.
+        """
         if result.status != "fail":
             return None
         trace = parse_sat_model(result.raw, signal_names)

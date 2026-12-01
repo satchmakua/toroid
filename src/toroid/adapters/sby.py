@@ -1,5 +1,6 @@
-"""SymbiYosys adapter: build a single-mode `.sby` job, run it, and parse the
-result. See DESIGN.md §6.3.
+"""SymbiYosys adapter: build a single-mode `.sby` job, run it, and parse the result.
+
+See DESIGN.md §6.3.
 
 `build_sby_file` and `parse_sby_output` are pure and unit-tested against the real
 SymbiYosys console format:
@@ -33,6 +34,18 @@ SbyStatus = Literal["pass", "fail", "unknown", "error", "timeout"]
 
 @dataclass(frozen=True, slots=True)
 class SbyJob:
+    """One SymbiYosys job: one mode, one engine, one depth.
+
+    Attributes:
+        name: The job's name, also the .sby basename and its output directory.
+        workdir: The directory the .sby file and its output live in.
+        script_files: The basenames the [script] section reads.
+        file_paths: The source paths the [files] section lists.
+        top: The ``prep -top`` target: the formal wrapper.
+        mode: bmc, prove or cover.
+        depth: The bound.
+        engine: The engine line.
+    """
     name: str  # job/outdir name (also the .sby basename)
     workdir: Path  # directory the .sby file and outdir live in
     script_files: tuple[str, ...]  # basenames read in the [script] section
@@ -45,6 +58,21 @@ class SbyJob:
 
 @dataclass(frozen=True, slots=True)
 class SbyRunResult:
+    """What one job found.
+
+    Attributes:
+        status: pass, fail, or unknown.
+        mode: The job's mode.
+        engine: The engine it ran.
+        depth: The bound it ran to.
+        basecase_failed: For prove, whether the base case failed: a real counterexample,
+            not an induction-only failure.
+        failed_assert: The assert that failed, if any.
+        covers_reached: How many covers were reached.
+        trace_vcd: The counterexample's VCD, if any.
+        trace_yw: The counterexample's .yw witness, if any.
+        raw: The console output.
+    """
     status: SbyStatus
     mode: SbyMode
     engine: str
@@ -58,12 +86,30 @@ class SbyRunResult:
 
 
 class SbyJobRunner(Protocol):
-    def run_job(self, job: SbyJob) -> SbyRunResult: ...
+    """What the discharge pipeline needs from a backend: run a job, read its trace."""
+    def run_job(self, job: SbyJob) -> SbyRunResult:
+        """Run one job.
+
+        Args:
+            job: The job.
+
+        Returns:
+            What it found.
+        """
+        ...
 
     def parse_trace(
         self, result: SbyRunResult, signal_names: Sequence[str]
     ) -> Trace | None:
-        """Parse a counterexample into a structured Trace (None if unavailable)."""
+        """Parse a counterexample into a structured Trace (None if unavailable).
+
+        Args:
+            result: The job's result.
+            signal_names: The signals to keep.
+
+        Returns:
+            The trace, or None.
+        """
         ...
 
 
@@ -71,6 +117,14 @@ class SbyJobRunner(Protocol):
 
 
 def build_sby_file(job: SbyJob) -> str:
+    """Render a job as a .sby file.
+
+    Args:
+        job: The job.
+
+    Returns:
+        The file's text.
+    """
     reads = "\n".join(f"read_verilog -formal {f}" for f in job.script_files)
     files = "\n".join(str(p) for p in job.file_paths)
     return (
@@ -108,7 +162,17 @@ _BASECASE_FAIL_RE = re.compile(r"basecase:.*(Status: failed|Assert failed)")
 
 
 def parse_sby_output(stdout: str, mode: SbyMode, engine: str, depth: int) -> SbyRunResult:
-    """Map raw sby console output to a structured result."""
+    """Map raw sby console output to a structured result.
+
+    Args:
+        stdout: The console output.
+        mode: The job's mode.
+        engine: The engine it ran.
+        depth: The bound it ran to.
+
+    Returns:
+        The result.
+    """
     done = _DONE_RE.search(stdout)
     status: SbyStatus = _STATUS_MAP[done.group(1)] if done else "unknown"
 
@@ -134,7 +198,15 @@ def parse_sby_output(stdout: str, mode: SbyMode, engine: str, depth: int) -> Sby
 
 
 class SbyCli:
-    """Real adapter that shells out to `sby`."""
+    """Real adapter that shells out to `sby`.
+
+    Args:
+        executable: The sby command.
+        timeout: Seconds a job may run.
+
+    Raises:
+        ToolchainError: If `sby` isn't on PATH.
+    """
 
     def __init__(self, executable: str = "sby", *, timeout: float = 900.0) -> None:
         self.executable = executable
@@ -146,6 +218,14 @@ class SbyCli:
             )
 
     def run_job(self, job: SbyJob) -> SbyRunResult:
+        """Write the job's .sby file and run it.
+
+        Args:
+            job: The job.
+
+        Returns:
+            What it found.
+        """
         job.workdir.mkdir(parents=True, exist_ok=True)
         # sby resolves [files] paths relative to the .sby file's own directory (the
         # workdir), not the process CWD — so pass ABSOLUTE source paths. The [script]
@@ -180,6 +260,15 @@ class SbyCli:
     ) -> Trace | None:
         # sby writes a VCD per engine run; parse it into the same Trace the yosys-sat
         # backend produces, so a FALSIFIED verdict here narrates cycle-by-cycle too.
+        """Parse a failed job's VCD into a trace.
+
+        Args:
+            result: The job's result.
+            signal_names: The signals to keep.
+
+        Returns:
+            The trace, or None if the job didn't fail or left no VCD.
+        """
         if result.status != "fail" or result.trace_vcd is None:
             return None
         if not result.trace_vcd.exists():

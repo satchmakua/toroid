@@ -34,13 +34,33 @@ from toroid.pipeline.discharge import check_cover_reachable, discharge_assert
 
 
 class CexClassifier(Protocol):
+    """What the refinement loop needs from the LLM: counterexample triage."""
     def classify_cex(
         self, prop: Property, trace: Trace, interface: ModuleInterface
-    ) -> CexDiagnosis: ...
+    ) -> CexDiagnosis:
+        """Diagnose a counterexample to a property.
+
+        Args:
+            prop: The falsified property.
+            trace: The counterexample.
+            interface: The design's interface.
+
+        Returns:
+            The diagnosis.
+        """
+        ...
 
 
 @dataclass(frozen=True, slots=True)
 class RefineStep:
+    """One round of the refinement loop.
+
+    Attributes:
+        round: The round, from 1.
+        verdict: The verdict that round.
+        diagnosis: The LLM's diagnosis, for a counterexample.
+        note: What the loop did about it.
+    """
     round: int
     verdict: Verdict
     diagnosis: CexDiagnosis | None
@@ -49,6 +69,15 @@ class RefineStep:
 
 @dataclass(frozen=True, slots=True)
 class RefineOutcome:
+    """Where the refinement loop ended up.
+
+    Attributes:
+        result: The final verdict for the (possibly refined) property.
+        prop: The final property, refined if it was over-strong.
+        assumes: The final assumptions, augmented if one was missing.
+        steps: Each round, in order.
+        stop_reason: Why the loop stopped.
+    """
     result: PropertyResult  # final verdict for the (possibly refined) property
     prop: Property  # final property (refined if over_strong)
     assumes: tuple[Property, ...]  # final assumptions (augmented if missing_assumption)
@@ -57,6 +86,7 @@ class RefineOutcome:
 
     @property
     def rounds(self) -> int:
+        """How many rounds ran."""
         return len(self.steps)
 
 
@@ -75,6 +105,29 @@ def refine_property(
     max_rounds: int = 5,
     run_pdr: bool = False,
 ) -> RefineOutcome:
+    """Discharge an assert, and refine it on each counterexample until it settles.
+
+    An over-strong property is replaced by the proposed refinement and a missing
+    assumption is added; an RTL bug ends the loop, since Toroid never edits the design.
+    The loop stops after `max_rounds`.
+
+    Args:
+        interface: The design's interface.
+        prop: The assert.
+        assumes: The assumptions it starts under.
+        covers: The covers, for the vacuity guard.
+        duts: The design's RTL files.
+        yosys: The Yosys adapter, for the compile gate.
+        runner: The discharge backend.
+        classifier: The counterexample triage.
+        workdir: Where the jobs run.
+        depth: The bound.
+        max_rounds: The most refinement rounds.
+        run_pdr: Whether to also try PDR.
+
+    Returns:
+        The final result, property and assumptions, with every round.
+    """
     top = f"{interface.top}_fv"
     cur_prop = prop
     cur_assumes: tuple[Property, ...] = tuple(assumes)

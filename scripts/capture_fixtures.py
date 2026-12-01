@@ -1,5 +1,7 @@
-"""Capture live Claude outputs as replayable fixtures (the standing pattern: run
-once with a key, commit the result, replay in CI with no key).
+"""Capture live Claude outputs as replayable fixtures.
+
+This is the standing pattern: run once with a key, commit the result, replay in CI with
+no key.
 
     ANTHROPIC_API_KEY=... python scripts/capture_fixtures.py
 
@@ -26,6 +28,11 @@ FIX = REPO / "tests" / "fixtures"
 
 
 def main() -> None:
+    """Capture the counter's synthesis and the buggy FIFO's diagnosis as fixtures.
+
+    Raises:
+        SystemExit: If no Yosys is found, or the synthesis doesn't compile.
+    """
     exe = find_yosys()
     if exe is None:
         raise SystemExit("No Yosys found (pip install yowasp-yosys).")

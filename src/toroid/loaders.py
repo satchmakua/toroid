@@ -23,6 +23,17 @@ _VALID_ORIGINS: set[str] = {"llm", "human", "refined"}  # must match domain Orig
 
 
 def property_from_dict(d: dict[str, Any]) -> Property:
+    """Read a property from its JSON shape.
+
+    Args:
+        d: The serialized property.
+
+    Returns:
+        The property.
+
+    Raises:
+        ValueError: If its kind or origin is unknown.
+    """
     kind = str(d["kind"]).lower()
     if kind not in _VALID_KINDS:
         raise ValueError(
@@ -47,6 +58,14 @@ def property_from_dict(d: dict[str, Any]) -> Property:
 
 
 def property_to_dict(p: Property) -> dict[str, Any]:
+    """Serialize a property to its JSON shape.
+
+    Args:
+        p: The property.
+
+    Returns:
+        The serialized property.
+    """
     return {
         "pid": p.pid,
         "kind": p.kind.value,
@@ -59,12 +78,31 @@ def property_to_dict(p: Property) -> dict[str, Any]:
 
 
 def property_set_to_dict(pset: PropertySet) -> dict[str, Any]:
-    """Serialize to the same JSON shape `load_property_set` reads — so a recorded
-    (real) LLM synthesis becomes a replayable fixture."""
+    """Serialize to the same JSON shape `load_property_set` reads.
+
+    That way a recorded (real) LLM synthesis becomes a replayable fixture.
+
+    Args:
+        pset: The property set.
+
+    Returns:
+        The serialized set.
+    """
     return {"properties": [property_to_dict(p) for p in pset.properties]}
 
 
 def load_property_set(path: Path) -> PropertySet:
+    """Load a property set from a JSON file.
+
+    Args:
+        path: The file.
+
+    Returns:
+        The property set.
+
+    Raises:
+        ValueError: If ``properties`` isn't a list, or the set has an assert but no cover.
+    """
     data = json.loads(Path(path).read_text(encoding="utf-8"))
     raw = data.get("properties", [])
     if not isinstance(raw, list):

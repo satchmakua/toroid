@@ -11,7 +11,7 @@ help:
 	@echo "make demo        - the flagship: prove, catch a real bug, check equivalence"
 	@echo "make test        - unit tests (fast, offline)"
 	@echo "make integration - live end-to-end (real proofs via Yosys; sby if present)"
-	@echo "make check       - lint + typecheck + unit tests"
+	@echo "make check       - lint + docstrings + typecheck + unit tests"
 	@echo "make chart       - regenerate the README's bug-catch chart (needs .[bench])"
 	@echo "make screenshot  - regenerate the README's demo screenshot (needs .[bench])"
 	@echo "make clean       - remove build/solver artifacts"
@@ -39,6 +39,8 @@ integration:
 
 lint:
 	ruff check .
+	# pydoclint in its own environment: its parser and the anthropic SDK's share a module name.
+	uvx --from "pydoclint>=0.12,<0.13" pydoclint src
 
 typecheck:
 	mypy

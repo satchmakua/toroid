@@ -1,6 +1,7 @@
-"""Pure decision logic: how raw solver outcomes become a single verdict, and the
-bounding policy. No I/O — this is the most safety-critical code in the project and
-is exercised directly by unit tests (DESIGN.md pillar #1).
+"""Pure decision logic: how raw solver outcomes become a single verdict, and the bound.
+
+No I/O — this is the most safety-critical code in the project and is exercised
+directly by unit tests (DESIGN.md pillar #1).
 """
 
 from __future__ import annotations
@@ -26,6 +27,12 @@ def decide_verdict(o: RawOutcome) -> Verdict:
     * only an unbounded engine (k-induction or PDR) earns      -> PROVEN
     * BMC alone is honest but bounded                          -> BOUNDED_PASS
     * anything left over is INCONCLUSIVE
+
+    Args:
+        o: The raw outcome.
+
+    Returns:
+        The verdict.
     """
     if o.error:
         return Verdict.ERROR

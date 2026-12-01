@@ -27,6 +27,11 @@ jobs:
       - name: Lint
         run: ruff check .
 
+      - name: Docstrings (pydoclint)
+        # In its own environment: its parser shares the docstring_parser module with
+        # anthropic's dependency, so the two can't be installed together.
+        run: pipx run --spec "pydoclint>=0.12,<0.13" pydoclint src
+
       - name: Typecheck
         run: mypy
 

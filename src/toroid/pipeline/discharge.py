@@ -39,8 +39,17 @@ def _write_wrapper(interface: ModuleInterface, pset: PropertySet, dest: Path) ->
 def _sources_for(
     duts: Sequence[Path], wrapper: Path
 ) -> tuple[tuple[str, ...], tuple[Path, ...]]:
-    """(script basenames, [files] paths). sby copies file_paths into its src/, and
-    the script reads them by basename."""
+    """(script basenames, [files] paths) for a job.
+
+    sby copies file_paths into its src/, and the script reads them by basename.
+
+    Args:
+        duts: The design's RTL files.
+        wrapper: The formal wrapper.
+
+    Returns:
+        The basenames, and the paths.
+    """
     paths = (*duts, wrapper)
     return tuple(p.name for p in paths), paths
 
@@ -56,6 +65,24 @@ def discharge(
     depth: int = 20,
     run_pdr: bool = True,
 ) -> list[PropertyResult]:
+    """Discharge every assert in a property set, each under the set's assumptions.
+
+    The covers are checked for reachability first, so a pass with an unreachable cover
+    comes back VACUOUS.
+
+    Args:
+        interface: The design's interface.
+        pset: The property set.
+        duts: The design's RTL files.
+        yosys: The Yosys adapter, for the compile gate.
+        runner: The discharge backend.
+        workdir: Where the jobs run.
+        depth: The bound.
+        run_pdr: Whether to also try PDR for an unbounded proof.
+
+    Returns:
+        One result per assert, in order.
+    """
     top = f"{interface.top}_fv"
     assumes = pset.assumes()
 
@@ -98,9 +125,24 @@ def check_cover_reachable(
     top: str,
     depth: int,
 ) -> bool | None:
-    """Run `cover` over the covers under the given assumptions. Tri-state: pass ->
-    reachable, fail -> unreachable, anything else -> unchecked (None, so it never
-    falsely trips the vacuity guard). This is the anti-vacuity witness."""
+    """Run `cover` over the covers under the given assumptions.
+
+    Tri-state: pass -> reachable, fail -> unreachable, anything else -> unchecked (None,
+    so it never falsely trips the vacuity guard). This is the anti-vacuity witness.
+
+    Args:
+        interface: The design's interface.
+        assumes: The assumptions.
+        covers: The covers.
+        duts: The design's RTL files.
+        runner: The discharge backend.
+        workdir: Where the job runs.
+        top: The wrapper's module.
+        depth: The bound.
+
+    Returns:
+        Whether the covers are reachable, or None if unchecked.
+    """
     if not covers:
         return None
     wrap = _write_wrapper(interface, PropertySet((*assumes, *covers)), workdir / f"{top}.sv")
@@ -122,6 +164,23 @@ def discharge_assert(
     cover_reachable: bool | None,
     run_pdr: bool,
 ) -> PropertyResult:
+    """Discharge one assert: BMC, k-induction and optionally PDR, then the verdict.
+
+    Args:
+        interface: The design's interface.
+        prop: The assert.
+        assumes: The assumptions it runs under.
+        duts: The design's RTL files.
+        runner: The discharge backend.
+        workdir: Where the jobs run.
+        top: The wrapper's module.
+        depth: The bound.
+        cover_reachable: Whether the covers are reachable, or None if unchecked.
+        run_pdr: Whether to also try PDR.
+
+    Returns:
+        Its result.
+    """
     pset = PropertySet(properties=(*assumes, prop))
     wrapper = _write_wrapper(interface, pset, workdir / f"{top}.sv")
     names, paths = _sources_for(duts, wrapper)
@@ -183,8 +242,20 @@ def _attribute(
     prove: SbyRunResult,
     pdr: SbyRunResult | None,
 ) -> tuple[str | None, int | None, Path | None, Path | None]:
-    """Pick the engine/depth/trace that produced the verdict (engine label comes
-    from the run that actually decided it, so it's accurate per backend)."""
+    """Pick the engine/depth/trace that produced the verdict.
+
+    The engine label comes from the run that actually decided it, so it's accurate per
+    backend.
+
+    Args:
+        verdict: The verdict.
+        bmc: The BMC run.
+        prove: The k-induction run.
+        pdr: The PDR run, if any.
+
+    Returns:
+        The engine, the depth, and the .yw and VCD traces, each when known.
+    """
     if verdict is Verdict.FALSIFIED:
         src = bmc if bmc.status == "fail" else prove
         return src.engine, src.depth, src.trace_vcd, src.trace_yw

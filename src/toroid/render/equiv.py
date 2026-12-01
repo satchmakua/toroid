@@ -1,6 +1,8 @@
-"""Render an equivalence-checking ("miter") wrapper: instantiate two designs that
-share one interface, drive their common inputs with the same symbolic stimulus, and
-assert their outputs are equal every cycle. See DESIGN.md §7 (M4/equivalence).
+"""Render an equivalence-checking ("miter") wrapper for two designs on one interface.
+
+It instantiates both designs, drives their common inputs with the same symbolic
+stimulus, and asserts their outputs are equal every cycle. See DESIGN.md §7
+(M4/equivalence).
 
 Pure: (interface, top_a, top_b) -> SystemVerilog. A FALSIFIED result is a
 distinguishing input — the hardware sibling of Congruent's software equivalence.
@@ -20,7 +22,19 @@ def _span(p: Port) -> str:
 def render_equiv_wrapper(
     interface: ModuleInterface, top_a: str, top_b: str, *, clk: str = "clk"
 ) -> str:
-    """`interface` is the shared interface (extracted from `top_a`; `top_b` must match)."""
+    """Render the miter wrapper.
+
+    `interface` is the shared interface (extracted from `top_a`; `top_b` must match).
+
+    Args:
+        interface: The shared interface.
+        top_a: The reference design's module.
+        top_b: The other design's module.
+        clk: The clock, for a sequential design.
+
+    Returns:
+        The wrapper's source.
+    """
     inputs = [p for p in interface.inputs() if not p.is_clock]
     outputs = interface.outputs()
 
